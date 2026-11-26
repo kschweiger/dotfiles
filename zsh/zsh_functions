@@ -1,6 +1,28 @@
 #!/bin/zsh
 
 # General functions
+uuid() {
+    if (( $# > 1 )) || [[ "${1:-4}" != 4 && "${1:-4}" != 7 ]]; then
+        echo "Usage: uuid [4|7]" >&2
+        return 1
+    fi
+
+    python3 - "${1:-4}" <<'PY'
+import secrets
+import sys
+import time
+import uuid
+
+if sys.argv[1] == "4":
+    print(uuid.uuid4())
+else:
+    timestamp = time.time_ns() // 1_000_000
+    value = (timestamp << 80) | (7 << 76) | (secrets.randbits(12) << 64)
+    value |= (0b10 << 62) | secrets.randbits(62)
+    print(uuid.UUID(int=value))
+PY
+}
+
 tattach() {
     if (( $# == 0 )) then
        echo "Pass session name"
