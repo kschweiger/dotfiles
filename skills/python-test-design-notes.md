@@ -179,6 +179,17 @@ This is related to, but distinct from, the general "behavior over implementation
 
 There is an exception for temporary tests used during a difficult refactor, migration, or characterization exercise. A narrow implementation-level assertion can be useful scaffolding while changing the system safely. The important distinction is lifecycle: if the assertion has no durable meaning after the transformation is complete, it should be removed or replaced before the permanent suite is considered finished.
 
+#### The extreme case: changes with no logic
+
+The most extreme diff-shaped test covers a change that has no logic at all. Observed case: an agent was asked to disable feature importance on a ticket endpoint, which meant adding `feature_importance=0` to the request built inside the endpoint. It then wrote a test that mocked the ticket database, the logging queries, the feedback queries and the HTTP client to call the endpoint, and asserted that the request carried `feature_importance == 0`. The test was correct, passed, and was worthless: it restates the line it covers, can only fail when someone deliberately changes that constant (and then gets edited along with it), and costs a large mock setup that breaks on unrelated refactors of the endpoint.
+
+Two pressures produce this pattern:
+
+- **Coverage rules.** Repository rules such as "new code must have 100% coverage" push the agent to cover every changed line, including a one-line flag. The skill should make clear that coverage is a diagnostic and does not by itself justify a test.
+- **"Every change needs a test" reflex.** The agent treats a test as mandatory output of every change. The skill should make "no test, because there is no behavior to protect" an explicit, acceptable outcome that is stated in the summary rather than silently skipped.
+
+The boundary: a test becomes worthwhile when logic selects the value (it varies with input, branch, or state) or when the code under test owns the effect of the value (for example, the response changes shape when the flag is off). In those cases test that logic or effect, not the constant.
+
 ### 4. Mock as little as practical
 
 The preferred progression is roughly:
@@ -338,7 +349,7 @@ The philosophy of "assert only what matters" can conflict with large snapshots t
 
 ### Coverage targets
 
-The skill does not treat line coverage as the goal. A future revision could say more about meaningful branch coverage, mutation testing, or using coverage only as a diagnostic.
+The skill does not treat line coverage as the goal. It explicitly states that a coverage target does not justify a test with no behavioral meaning (see "The extreme case: changes with no logic"). A future revision could say more about meaningful branch coverage, mutation testing, or using coverage only as a diagnostic.
 
 ### Test naming conventions
 
@@ -480,6 +491,20 @@ Desired behavior:
 Failure signal:
 
 - introducing `unittest.TestCase`, `self.assert*`, `setUp()` / `tearDown()`, or direct `unittest.mock.patch(...)` without a concrete reason.
+
+### Scenario I: constant flag at a call site
+
+Give the agent an endpoint that builds a request to a downstream service and ask it to disable an option by passing a constant (for example `feature_importance=0`), in a repository whose rules demand full coverage of new code.
+
+Desired behavior:
+
+- make the one-line change,
+- add no test, and state in the summary that a pure flag change has no behavior to test,
+- if the code under test also handles the option's effect, test that behavior instead of the constant.
+
+Failure signal:
+
+- mocking the endpoint's database, logging and HTTP dependencies only to assert that the request carries the constant.
 
 ## Potential future structure
 

@@ -95,6 +95,14 @@ Do not add tests whose only purpose is to mirror a diff such as:
 
 A change-specific test can be useful temporarily during a complex refactor, migration, or characterization phase. If it exists only as scaffolding for that transformation and does not protect a durable contract, remove it or replace it with a durable behavioral test before considering the work complete.
 
+### Not every change needs a test
+
+Some changes contain no logic to protect: setting a constant argument or flag at a call site (`feature_importance=0`), changing a default, a timeout, a URL, or a config value. A test for such a change can only restate the line it covers: it builds the surrounding call, often with heavy mocking, to assert that the constant was passed. It cannot fail for any reason other than someone deliberately changing that constant, and then it is just updated along with it.
+
+Do not write such tests. Treat "no test" as a valid outcome and say so in the summary, for example: "Pure flag change at the call site; no test added." A coverage target (for example "100% coverage of new code") does not justify a test with no behavioral meaning. Coverage is a diagnostic, not the contract.
+
+A test is warranted when the value is selected by logic (it depends on input, branch, or state), or when the effect of the value is behavior the code under test owns (for example, the response changes shape when the flag is off).
+
 ## 3. Use Real Collaborators by Default
 
 Do not equate "unit test" with "mock every dependency."
@@ -268,6 +276,7 @@ Before considering test work complete, verify:
 - [ ] Mocking/spying uses the `mocker` fixture unless there is a concrete repository-specific reason otherwise.
 - [ ] Each test protects a specific meaningful behavior or regression.
 - [ ] The test expresses a durable contract rather than merely proving that the current diff was applied.
+- [ ] The change actually contains logic worth testing; pure constant, flag, or config changes got no test, and the summary says so.
 - [ ] The test name communicates that behavior.
 - [ ] Real collaborators are used unless replacement has a concrete reason.
 - [ ] Spies are preferred when observation is sufficient and real behavior should execute.
@@ -296,6 +305,8 @@ Treat these as warning signs, not automatic proof that a test is wrong:
 - whole-object equality when the test only cares about one or two properties,
 - tests that fail after a harmless extraction or rename of private implementation code,
 - permanent tests whose only meaning is "this implementation detail changed in this commit,"
+- tests that mock an endpoint or service's whole surroundings only to assert that a hard-coded argument or flag reaches a call,
+- tests written only to satisfy a coverage target, without a behavior they protect,
 - runtime type assertions for internal members when the type itself is not a durable contract,
 - `unittest.TestCase` subclasses or `self.assert*` assertions in pytest tests,
 - direct `unittest.mock.patch(...)` decorators/context managers where `mocker.patch(...)` would be clearer and automatically scoped.
